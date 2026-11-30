@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useBroadcastAPI } from "@/composables/broadcast";
 import type { ChurchData } from "@/scripts/broadcast";
+import { readable_text_color } from "@/scripts/hex";
 
 // Thanks to Vasko Petrov for supplying the clock
 // https://codepen.io/vaskopetrov/pen/yVEXjz
@@ -49,6 +50,7 @@ const verses = ref<string>("");
 const verses_font_size = ref<string>("10rem");
 const color = ref<string>("");
 const bg_color = ref<string>("#b49267");
+const text_color = computed(() => readable_text_color(bg_color.value));
 const book_name = ref<string>("Unauthorized");
 const verses_visible = ref<boolean>(false);
 const is_bible_reading = ref<boolean>(false);
@@ -66,6 +68,9 @@ async function set_data() {
     is_bible_reading.value = data.BOOK_ID.S == "BIBLE";
     show_clock.value = data.SHOW_CLOCK.BOOL;
     show_hymnal.value = data.SHOW_BOOK.BOOL;
+    if (data.BG_COLOR?.S) {
+        bg_color.value = data.BG_COLOR.S;
+    }
 
     if (is_bible_reading.value) {
         top_text.value = data.SONG_NUMBER.S;
@@ -86,7 +91,6 @@ async function set_data() {
         }
         color.value = data.BOOK_COLOR.S;
         book_name.value = data.BOOK_ID.S;
-        bg_color.value = data.BG_COLOR.S;
     }
 }
 setInterval(set_data, 1000);
@@ -132,7 +136,6 @@ setInterval(set_data, 1000);
 
 .top-text {
     font-size: 15em;
-    color: #000000;
     margin: 0 5%;
     top: 10%;
     position: fixed;
@@ -141,7 +144,6 @@ setInterval(set_data, 1000);
 }
 .bottom-text {
     font-size: 10em;
-    color: #000000;
     margin: 0 5%;
     bottom: 50%;
     position: fixed;
@@ -155,7 +157,6 @@ setInterval(set_data, 1000);
 
 .digital-clock {
     font-size: 10em;
-    color: #000000;
     bottom: 5%;
     position: fixed;
     margin: 0px 5%;
@@ -171,11 +172,11 @@ setInterval(set_data, 1000);
     align-items: center;
     width: 100%;
     height: 100%;
+    color: v-bind(text_color);
 }
 
 .book-name {
     font-size: 6em;
-    color: #000000;
     bottom: 5%;
     position: fixed;
     margin: 0 5%;
@@ -183,7 +184,6 @@ setInterval(set_data, 1000);
 
 .song-number {
     font-size: 38em;
-    color: #000000;
     margin: 0 5%;
     top: 0;
     position: fixed;
@@ -193,7 +193,6 @@ setInterval(set_data, 1000);
 
 .verses {
     font-size: v-bind(verses_font_size);
-    color: #000000;
     margin: 0 5%;
     top: 60%;
     position: fixed;
@@ -203,7 +202,6 @@ setInterval(set_data, 1000);
 
 .verses-label {
     font-size: 5em;
-    color: #000000;
     margin: 0 5%;
     top: 55%;
     position: fixed;
