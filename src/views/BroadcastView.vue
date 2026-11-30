@@ -100,16 +100,16 @@ setInterval(set_data, 1000);
     <div class="background-cover"></div>
     <div class="info-seperator">
         <div v-if="is_bible_reading" class="song-info">
-            <h2 ref="top_text_element" class="top-text">{{ top_text }}</h2>
-            <h2 class="bottom-text">{{ bottom_text }}</h2>
-            <h2 v-if="show_clock" class="digital-clock">{{ digital_time }}</h2>
+            <h2 ref="top_text_element" class="top-text broadcast-text">{{ top_text }}</h2>
+            <h2 class="bottom-text broadcast-text">{{ bottom_text }}</h2>
+            <h2 v-if="show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
         </div>
         <div v-else class="song-info">
-            <h1 class="song-number">{{ song_number }}</h1>
-            <h3 class="verses-label" v-if="verses_visible">Verses:</h3>
-            <h2 class="verses" ref="verses_text">{{ verses }}</h2>
-            <h2 v-if="show_hymnal" class="book-name">{{ book_name }}</h2>
-            <h2 v-if="song_number.length > 0 && show_clock" class="digital-clock">{{ digital_time }}</h2>
+            <h1 class="song-number broadcast-text">{{ song_number }}</h1>
+            <h3 class="verses-label broadcast-text" v-if="verses_visible">Verses:</h3>
+            <h2 class="verses broadcast-text" ref="verses_text">{{ verses }}</h2>
+            <h2 v-if="show_hymnal" class="book-name broadcast-text">{{ book_name }}</h2>
+            <h2 v-if="song_number.length > 0 && show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
         </div>
 
         <div v-if="song_number.length == 0 && !is_bible_reading && show_clock" class="clock">
@@ -172,6 +172,9 @@ setInterval(set_data, 1000);
     align-items: center;
     width: 100%;
     height: 100%;
+}
+
+.broadcast-text {
     color: v-bind(text_color);
 }
 
