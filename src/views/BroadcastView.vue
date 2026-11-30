@@ -12,7 +12,7 @@ const seconds = ref<string>("");
 const digital_time = ref<string>("");
 function clock() {
     const d = new Date();
-    let h = d.getHours();
+    const h = d.getHours();
     const m = d.getMinutes();
     const s = d.getSeconds();
 
