@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useBroadcastAPI } from "@/composables/broadcast";
 import type { ChurchData } from "@/scripts/broadcast";
+import { readable_text_color } from "@/scripts/hex";
 
 // Thanks to Vasko Petrov for supplying the clock
 // https://codepen.io/vaskopetrov/pen/yVEXjz
@@ -11,7 +12,7 @@ const seconds = ref<string>("");
 const digital_time = ref<string>("");
 function clock() {
     const d = new Date();
-    let h = d.getHours();
+    const h = d.getHours();
     const m = d.getMinutes();
     const s = d.getSeconds();
 
@@ -23,10 +24,9 @@ function clock() {
     minutes.value = `rotate(${mDeg}deg)`;
     seconds.value = `rotate(${sDeg}deg)`;
 
-    // 12 hour format
+    // 12-hour format. 12 % 12 is 0, so noon and midnight must display as 12.
     const am_pm = h >= 12 ? "PM" : "AM";
-    h = h > 0 ? h : 12; // the hour '0' should be '12'
-    const hrs = h % 12;
+    const hrs = h % 12 || 12;
     digital_time.value = `${hrs}:${m < 10 ? "0" + m : m} ${am_pm}`;
 }
 
@@ -50,6 +50,7 @@ const verses = ref<string>("");
 const verses_font_size = ref<string>("10rem");
 const color = ref<string>("");
 const bg_color = ref<string>("#b49267");
+const text_color = computed(() => readable_text_color(bg_color.value));
 const book_name = ref<string>("Unauthorized");
 const verses_visible = ref<boolean>(false);
 const is_bible_reading = ref<boolean>(false);
@@ -67,6 +68,9 @@ async function set_data() {
     is_bible_reading.value = data.BOOK_ID.S == "BIBLE";
     show_clock.value = data.SHOW_CLOCK.BOOL;
     show_hymnal.value = data.SHOW_BOOK.BOOL;
+    if (data.BG_COLOR?.S) {
+        bg_color.value = data.BG_COLOR.S;
+    }
 
     if (is_bible_reading.value) {
         top_text.value = data.SONG_NUMBER.S;
@@ -87,7 +91,6 @@ async function set_data() {
         }
         color.value = data.BOOK_COLOR.S;
         book_name.value = data.BOOK_ID.S;
-        bg_color.value = data.BG_COLOR.S;
     }
 }
 setInterval(set_data, 1000);
@@ -97,16 +100,16 @@ setInterval(set_data, 1000);
     <div class="background-cover"></div>
     <div class="info-seperator">
         <div v-if="is_bible_reading" class="song-info">
-            <h2 ref="top_text_element" class="top-text">{{ top_text }}</h2>
-            <h2 class="bottom-text">{{ bottom_text }}</h2>
-            <h2 v-if="show_clock" class="digital-clock">{{ digital_time }}</h2>
+            <h2 ref="top_text_element" class="top-text broadcast-text">{{ top_text }}</h2>
+            <h2 class="bottom-text broadcast-text">{{ bottom_text }}</h2>
+            <h2 v-if="show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
         </div>
         <div v-else class="song-info">
-            <h1 class="song-number">{{ song_number }}</h1>
-            <h3 class="verses-label" v-if="verses_visible">Verses:</h3>
-            <h2 class="verses" ref="verses_text">{{ verses }}</h2>
-            <h2 v-if="show_hymnal" class="book-name">{{ book_name }}</h2>
-            <h2 v-if="song_number.length > 0 && show_clock" class="digital-clock">{{ digital_time }}</h2>
+            <h1 class="song-number broadcast-text">{{ song_number }}</h1>
+            <h3 class="verses-label broadcast-text" v-if="verses_visible">Verses:</h3>
+            <h2 class="verses broadcast-text" ref="verses_text">{{ verses }}</h2>
+            <h2 v-if="show_hymnal" class="book-name broadcast-text">{{ book_name }}</h2>
+            <h2 v-if="song_number.length > 0 && show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
         </div>
 
         <div v-if="song_number.length == 0 && !is_bible_reading && show_clock" class="clock">
@@ -133,7 +136,6 @@ setInterval(set_data, 1000);
 
 .top-text {
     font-size: 15em;
-    color: #000000;
     margin: 0 5%;
     top: 10%;
     position: fixed;
@@ -142,7 +144,6 @@ setInterval(set_data, 1000);
 }
 .bottom-text {
     font-size: 10em;
-    color: #000000;
     margin: 0 5%;
     bottom: 50%;
     position: fixed;
@@ -156,7 +157,6 @@ setInterval(set_data, 1000);
 
 .digital-clock {
     font-size: 10em;
-    color: #000000;
     bottom: 5%;
     position: fixed;
     margin: 0px 5%;
@@ -174,9 +174,12 @@ setInterval(set_data, 1000);
     height: 100%;
 }
 
+.broadcast-text {
+    color: v-bind(text_color);
+}
+
 .book-name {
     font-size: 6em;
-    color: #000000;
     bottom: 5%;
     position: fixed;
     margin: 0 5%;
@@ -184,7 +187,6 @@ setInterval(set_data, 1000);
 
 .song-number {
     font-size: 38em;
-    color: #000000;
     margin: 0 5%;
     top: 0;
     position: fixed;
@@ -194,7 +196,6 @@ setInterval(set_data, 1000);
 
 .verses {
     font-size: v-bind(verses_font_size);
-    color: #000000;
     margin: 0 5%;
     top: 60%;
     position: fixed;
@@ -204,7 +205,6 @@ setInterval(set_data, 1000);
 
 .verses-label {
     font-size: 5em;
-    color: #000000;
     margin: 0 5%;
     top: 55%;
     position: fixed;
