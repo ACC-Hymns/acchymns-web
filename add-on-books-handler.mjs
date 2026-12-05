@@ -18,6 +18,11 @@ const mappings = {
 // When running, capacitor injects these env variables
 const target_dir = path.join(process.env.CAPACITOR_ROOT_DIR, mappings[process.env.CAPACITOR_PLATFORM_NAME]);
 
+if (!fs.existsSync(target_dir)) {
+    console.log("No hymnal directory to process at", target_dir);
+    process.exit(0);
+}
+
 const books = fs.readdirSync(target_dir);
 for (const book of books) {
     if (process.env.CAPACITOR_PLATFORM_NAME == "web" || bundled_books.includes(book)) {

@@ -9,8 +9,15 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { resolveBooksDir } from "./scripts/books-source.mjs";
 
-const books = fs.readdirSync("public/books");
+const books_dir = resolveBooksDir();
+if (!books_dir) {
+    console.log("Skipping hymnal checks; ACC-Hymns/books is not checked out. Set BOOKS_DIR or clone the repo to ./books or ../books.");
+    process.exit(0);
+}
+
+const books = fs.readdirSync(books_dir).filter(name => !name.startsWith(".") && fs.existsSync(path.join(books_dir, name, "summary.json")));
 const missing_images = [];
 const missing_number = [];
 const blank_notes = [];
@@ -18,9 +25,9 @@ for (const book of books) {
     console.log("Checking", book);
 
     // Check missing image/reference mappings
-    const song_references = JSON.parse(fs.readFileSync(path.join("public/books", book, "songs.json")));
+    const song_references = JSON.parse(fs.readFileSync(path.join(books_dir, book, "songs.json")));
     const song_numbers = Object.keys(song_references);
-    const image_titles = fs.readdirSync(path.join("public/books", book, "songs")).map(file => file.split(".")[0]);
+    const image_titles = fs.readdirSync(path.join(books_dir, book, "songs")).map(file => file.split(".")[0]);
     for (const song_number of song_numbers) {
         if (!image_titles.includes(song_number)) {
             console.log("Missing image for", song_number);
