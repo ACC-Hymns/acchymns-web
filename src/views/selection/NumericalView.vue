@@ -40,25 +40,16 @@ onMounted(async () => {
     }
     song_numbers.value = Object.keys(songs).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 
-    // 400 songs? 5 groups
-    // 1-99, 100-199, 200-299, 300-399, 400
-    const song_count = song_numbers.value.length;
-    const num_groups = Math.ceil(song_count / 100);
+    // Numbered songs stay in blocks of 100 (1-99, 100-199, ...).
+    // Songs that start with a letter, such as XC's "d1", get their own blocks.
+    const numbered_songs = song_numbers.value.filter(song => /^[0-9]/.test(song));
+    const prefixed_songs = song_numbers.value.filter(song => !/^[0-9]/.test(song));
+    song_number_groups.value = groupSongsByHundreds(numbered_songs);
 
-    // Dividing songs into groups of 100
-    for (let i = 0; i < num_groups; i++) {
-        const re = new RegExp(/[a-z]/, "i");
-        song_number_groups.value?.push(
-            song_numbers.value.filter(song => {
-                const song_num = song.replace(re, "");
-                const start = i * 100;
-                const end = (i + 1) * 100 - 1;
-                if (i === num_groups - 1 && song_count === end + 1) {
-                    return start <= Number(song_num);
-                }
-                return start <= Number(song_num) && Number(song_num) <= end;
-            }),
-        );
+    const prefixes = [...new Set(prefixed_songs.map(songPrefix))].sort((a, b) => a.localeCompare(b));
+    for (const prefix of prefixes) {
+        const songs_with_prefix = prefixed_songs.filter(song => songPrefix(song) == prefix);
+        song_number_groups.value.push(...groupSongsByHundreds(songs_with_prefix));
     }
 
     book_name.value = BOOK_METADATA[props.book].name.medium;
@@ -92,6 +83,38 @@ function toggleDropdown(group: string[]) {
         ids.push(index);
     });
     saveGroupOpened(route.fullPath, ids);
+}
+
+function songPrefix(song: string): string {
+    return song.match(/^[^\d]+/)?.[0] ?? "";
+}
+
+function songNumericValue(song: string): number {
+    const match = song.match(/(\d+)/);
+    return match ? Number(match[1]) : Number.NaN;
+}
+
+function groupSongsByHundreds(songs: string[]): string[][] {
+    const numbered = songs.filter(song => !Number.isNaN(songNumericValue(song)));
+    const unnumbered = songs.filter(song => Number.isNaN(songNumericValue(song)));
+    const groups: string[][] = [];
+
+    if (numbered.length > 0) {
+        const max_number = Math.max(...numbered.map(songNumericValue));
+        const num_groups = Math.floor(max_number / 100) + 1;
+        for (let i = 0; i < num_groups; i++) {
+            const start = i * 100;
+            const end = start + 99;
+            const group = numbered.filter(song => {
+                const song_num = songNumericValue(song);
+                return start <= song_num && song_num <= end;
+            });
+            if (group.length > 0) groups.push(group);
+        }
+    }
+
+    if (unnumbered.length > 0) groups.push(unnumbered);
+    return groups;
 }
 
 function getRangeString(start: string, end: string) {
