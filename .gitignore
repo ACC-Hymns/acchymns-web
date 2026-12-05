@@ -36,3 +36,8 @@ joined
 cropped
 PDFAnalyzer/songs
 .env
+
+# Hymnals come from https://github.com/ACC-Hymns/books
+/public/books/
+/public/book_signatures.json
+/books/

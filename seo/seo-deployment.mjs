@@ -9,6 +9,7 @@ import dotenv from "dotenv";
 dotenv.config();
 import process from "node:process";
 import { generateSongPreview } from "./og-image-generation.mjs";
+import { readBookText } from "../scripts/books-source.mjs";
 
 process.env.VITE_BASE_URL ??= "/";
 process.env.SEO_URL ??= "https://localhost:4173"; // Assume you're looking at the preview site
@@ -100,7 +101,7 @@ for (const book of books) {
     console.log("[SEO] Generating", book);
     const dup = parse(index_html);
     const head = dup.getElementsByTagName("head")[0];
-    const summary = JSON.parse(fs.readFileSync(`public/books/${book}/summary.json`, "utf-8"));
+    const summary = JSON.parse(await readBookText(book, "summary.json"));
     const og_png = await generateSongPreview(summary.name.long, summary.primaryColor, summary.secondaryColor);
     await fsp.mkdir(`${dist_dir}/seo`, { recursive: true });
     await fsp.writeFile(`${dist_dir}/seo/${book}.png`, og_png);
@@ -120,8 +121,8 @@ for (const book of books) {
 
 async function generateSongData(book) {
     console.log("[SEO] Creating index.html for songs in:", book);
-    const summary = JSON.parse(await fsp.readFile(`public/books/${book}/summary.json`, "utf-8"));
-    const song_list = JSON.parse(await fsp.readFile(`public/books/${book}/songs.json`, "utf-8"));
+    const summary = JSON.parse(await readBookText(book, "summary.json"));
+    const song_list = JSON.parse(await readBookText(book, "songs.json"));
     for (const song of Object.keys(song_list)) {
         const dup = parse(index_html);
         const head = dup.getElementsByTagName("head")[0];
@@ -186,7 +187,7 @@ await Promise.all(books.map(generateSongData));
 for (const book of books) {
     const dup = parse(index_html);
     const head = dup.getElementsByTagName("head")[0];
-    const summary = JSON.parse(fs.readFileSync(`public/books/${book}/summary.json`, "utf-8"));
+    const summary = JSON.parse(await readBookText(book, "summary.json"));
     head.insertAdjacentHTML(
         "beforeend",
         generateMetaTags(

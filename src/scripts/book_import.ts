@@ -9,7 +9,7 @@ import {
     type UpdatePackage,
     type DownloadPromise,
 } from "@/scripts/types";
-import { branch, known_references, prepackaged_book_urls, prepackaged_books, public_references } from "@/scripts/constants";
+import { books_repo_base, known_references, prepackaged_book_urls, prepackaged_books, public_references } from "@/scripts/constants";
 import { Preferences } from "@capacitor/preferences";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import type { DownloadFileResult } from "@capacitor/filesystem";
@@ -61,9 +61,12 @@ function verifySignatures(local: BookSignature, origin: BookSignature): BookSign
 async function checkForUpdates(): Promise<UpdatePackage[]> {
     console.log("Checking for updates...");
     if (Capacitor.getPlatform() !== "web") {
-        const book_signature: BookSignature[] = await (
-            await fetch(`https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/book_signatures.json`)
-        ).json();
+        const signature_response = await fetch(`${books_repo_base}/book_signatures.json`);
+        if (!signature_response.ok) {
+            console.log("Hymnal signature manifest is not published by ACC-Hymns/books; skipping update check.");
+            return [];
+        }
+        const book_signature: BookSignature[] = await signature_response.json();
         const return_packages: UpdatePackage[] = [];
 
         try {
@@ -125,10 +128,13 @@ async function loadBookSources() {
 
     console.log("Loading Pre-Packaged Books...");
     for (const url in prepackaged_book_urls) {
-        const existing = book_sources.find(b => b.src == prepackaged_book_urls[url]);
-        const summary: BookSummary | null = await fetchBookSummary(prepackaged_book_urls[url]);
+        const book_id = prepackaged_books[url];
+        const book_url = prepackaged_book_urls[url];
+        const existing = book_sources.find(b => b.id == book_id && b.status == BookSourceType.BUNDLED);
+        const summary: BookSummary | null = await fetchBookSummary(book_url);
 
         if (existing != undefined) {
+            existing.src = book_url;
             existing.name = summary?.name;
             existing.primaryColor = summary?.primaryColor;
             existing.secondaryColor = summary?.secondaryColor;
@@ -136,9 +142,9 @@ async function loadBookSources() {
         }
 
         book_sources.push({
-            id: prepackaged_books[url],
+            id: book_id,
             status: BookSourceType.BUNDLED,
-            src: prepackaged_book_urls[url],
+            src: book_url,
             name: summary?.name,
             primaryColor: summary?.primaryColor,
             secondaryColor: summary?.secondaryColor,
@@ -206,6 +212,10 @@ async function loadBookSources() {
         for (const b in book_sources) {
             if (book_sources[b].id === book) {
                 skip = true;
+                const status = book_sources[b].status;
+                if (status == BookSourceType.PREVIEW || status == BookSourceType.HIDDEN || status == BookSourceType.IMPORTED) {
+                    book_sources[b].src = known_references[book as keyof typeof known_references];
+                }
                 if (book_sources[b].status == BookSourceType.IMPORTED) {
                     if (Capacitor.getPlatform() === "web") {
                         const summary: BookSummary | null = await fetchBookSummary(book_sources[b].src);
@@ -363,7 +373,12 @@ async function handle_missing_book(book_short: string) {
 
 async function generate_force_update_package() {
     const update_packages: UpdatePackage[] = [];
-    const local_hashes: BookSignature[] = await (await fetch(import.meta.env.BASE_URL + `book_signatures.json`)).json();
+    const signature_response = await fetch(import.meta.env.BASE_URL + `book_signatures.json`);
+    if (!signature_response.ok) {
+        console.log("No local hymnal signature manifest; skipping force update.");
+        return [];
+    }
+    const local_hashes: BookSignature[] = await signature_response.json();
     const book_sources_raw = await Preferences.get({ key: "bookSources" });
     const book_sources: BookDataSummary[] = JSON.parse(book_sources_raw.value ?? "[]");
     const local_books = book_sources.filter(book => book.status == BookSourceType.DOWNLOADED);
@@ -390,16 +405,10 @@ async function download_update_package(update: UpdatePackage, progress_callback:
             directory: Directory.Data,
             path: `Hymnals/${update.book_short}/${path}`,
             progress: false,
-            url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${update.book_short}/${path}`,
+            url: `${books_repo_base}/${update.book_short}/${path}`,
         });
         progress_callback((i + 1) / update.paths.length);
     }
-    await Filesystem.downloadFile({
-        directory: Directory.Data,
-        path: `Hymnals/${update.book_short}/.signature`,
-        progress: false,
-        url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${update.book_short}/.signature`,
-    });
     finish_callback();
 }
 
@@ -444,7 +453,7 @@ async function download_import_summary(book: BookDataSummary) {
         directory: Directory.Data,
         path: `Imports/${book.id}/summary.json`,
         progress: false,
-        url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}/summary.json`,
+        url: `${books_repo_base}/${book.id}/summary.json`,
     });
 
     return result;
@@ -469,7 +478,7 @@ function download_book(
         progress_callback: (book: BookDataSummary, progress: number) => void,
         finish_callback: (book: BookDataSummary, url: string) => void,
     ) {
-        const book_summary = await fetchBookSummary(`https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}`);
+        const book_summary = await fetchBookSummary(`${books_repo_base}/${book.id}`);
         const ext = book_summary?.fileExtension;
         const songs: SongList | null = await getSongMetaData(book.id);
         const num_of_songs = Object.entries(songs as any).length;
@@ -519,20 +528,7 @@ function download_book(
             directory: Directory.Data,
             path: `Hymnals/${book.id}/songs.json`,
             progress: false,
-            url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}/songs.json`,
-        });
-
-        if (cancel_download) {
-            clean_up_cancel(book);
-            throw new Error("Download Cancelled");
-        }
-
-        // Download book signature for updates
-        await Filesystem.downloadFile({
-            directory: Directory.Data,
-            path: `Hymnals/${book.id}/.signature`,
-            progress: false,
-            url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}/.signature`,
+            url: `${books_repo_base}/${book.id}/songs.json`,
         });
 
         if (cancel_download) {
@@ -545,7 +541,7 @@ function download_book(
                 directory: Directory.Data,
                 path: `Hymnals/${book.id}/index.json`,
                 progress: false,
-                url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}/index.json`,
+                url: `${books_repo_base}/${book.id}/index.json`,
             });
         }
 
@@ -574,7 +570,7 @@ function download_book(
         }
 
         for (const song_number in songs) {
-            const url = `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}/songs/${song_number}.${ext}`;
+            const url = `${books_repo_base}/${book.id}/songs/${song_number}.${ext}`;
             Filesystem.downloadFile({
                 directory: Directory.Data,
                 path: `Hymnals/${book.id}/songs/${song_number}.${ext}`,
@@ -603,7 +599,7 @@ function download_book(
                     directory: Directory.Data,
                     path: `Hymnals/${book.id}/summary.json`,
                     progress: false,
-                    url: `https://raw.githubusercontent.com/ACC-Hymns/acchymns-web/${branch}/public/books/${book.id}/summary.json`,
+                    url: `${books_repo_base}/${book.id}/summary.json`,
                 }).then((new_result: DownloadFileResult) => {
                     console.log(`${book.id} has finished downloading.`);
                     let summary_path: string = new_result.path || "";
@@ -628,7 +624,7 @@ function download_book(
     };
 }
 
-async function fetchBookSummary(url: string, options: RequestInit & { timeout?: number } = { timeout: 500 }) {
+async function fetchBookSummary(url: string, options: RequestInit & { timeout?: number } = { timeout: 8000 }) {
     return await fetchCachedJSON<BookSummary>(`${url}/summary.json`, options).then(book => {
         if (book == null) {
             return null;

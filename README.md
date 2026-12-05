@@ -40,6 +40,7 @@ npm run lint
 
 ```sh
 npm run dev # Until happy with changes
+npm run stage-books # Copy ZH, GH, and JH from the ACC-Hymns/books checkout
 npm run build # Build & minify all changes
 npx cap sync # Sync all web changes to native apps
 

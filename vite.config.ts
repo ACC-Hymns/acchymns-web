@@ -12,7 +12,7 @@ export default defineConfig(({ mode }: ConfigEnv) => {
     const env = loadEnv(mode, process.cwd());
 
     if (!env.VITE_GIT_BRANCH) {
-        // Inject the current branch for use with remote books
+        // Inject the current branch for version labeling
         process.env.VITE_GIT_BRANCH = execSync("git branch --show-current").toString().trimEnd();
     }
 
