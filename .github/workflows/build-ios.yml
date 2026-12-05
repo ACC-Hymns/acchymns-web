@@ -61,11 +61,24 @@ jobs:
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           cp $PP_PATH ~/Library/MobileDevice/Provisioning\ Profiles
 
+      - name: Checkout hymnals
+        uses: actions/checkout@v4
+        with:
+          repository: ACC-Hymns/books
+          path: books
+          sparse-checkout: |
+            ZH
+            GH
+            JH
+
       - name: Build web app
         run: |
           npm install
+          npm run stage-books
           npm run deploy-check
           npm run build
+        env:
+          BOOKS_DIR: books
       
       - name: Get & update build number
         run: |

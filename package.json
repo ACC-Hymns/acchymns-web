@@ -13,6 +13,7 @@
     "lint": "npx eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix --ignore-pattern .gitignore",
     "format": "prettier --write src/",
     "deploy-check": "node deployment-checks.mjs",
+    "stage-books": "node scripts/stage-bundled-books.mjs",
     "capacitor:copy:after": "node add-on-books-handler.mjs",
     "netlify-build": "npm run deploy-check && npm run build && npm run compress && node ./seo/seo-deployment.mjs && cp dist/index.html dist/404.html && touch dist/.nojekyll",
     "compress": "npx cap copy web"
