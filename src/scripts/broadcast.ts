@@ -27,6 +27,12 @@ export type ChurchData = {
     SHOW_BOOK: {
         BOOL: boolean;
     };
+    SMALL_SCREEN?: {
+        BOOL: boolean;
+    };
+    FILL_CLOCK?: {
+        BOOL: boolean;
+    };
 };
 
 export enum UserStatus {
@@ -197,6 +203,54 @@ export async function set_show_book(client: DynamoDBClient, church_id: string, s
         },
         ExpressionAttributeNames: {
             "#C": "SHOW_BOOK",
+        },
+        ReturnValues: "ALL_NEW",
+    };
+    const command = new UpdateItemCommand(data as unknown as UpdateItemCommandInput);
+    const response = await client.send(command);
+    return response;
+}
+
+export async function set_small_screen(client: DynamoDBClient, church_id: string, small_screen: boolean) {
+    const data = {
+        TableName: "ACCHYMNS_DISPLAY_DATA",
+        Key: {
+            CHURCH_ID: {
+                S: church_id,
+            },
+        },
+        UpdateExpression: "SET #C = :small_screen",
+        ExpressionAttributeValues: {
+            ":small_screen": {
+                BOOL: small_screen,
+            },
+        },
+        ExpressionAttributeNames: {
+            "#C": "SMALL_SCREEN",
+        },
+        ReturnValues: "ALL_NEW",
+    };
+    const command = new UpdateItemCommand(data as unknown as UpdateItemCommandInput);
+    const response = await client.send(command);
+    return response;
+}
+
+export async function set_fill_clock(client: DynamoDBClient, church_id: string, fill_clock: boolean) {
+    const data = {
+        TableName: "ACCHYMNS_DISPLAY_DATA",
+        Key: {
+            CHURCH_ID: {
+                S: church_id,
+            },
+        },
+        UpdateExpression: "SET #C = :fill_clock",
+        ExpressionAttributeValues: {
+            ":fill_clock": {
+                BOOL: fill_clock,
+            },
+        },
+        ExpressionAttributeNames: {
+            "#C": "FILL_CLOCK",
         },
         ReturnValues: "ALL_NEW",
     };

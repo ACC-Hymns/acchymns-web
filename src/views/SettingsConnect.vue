@@ -16,6 +16,8 @@ import {
     get,
     set_show_clock,
     set_show_book,
+    set_small_screen,
+    set_fill_clock,
 } from "@/scripts/broadcast";
 import { Preferences } from "@capacitor/preferences";
 import { type Bible, type BibleBook, type BibleChapter, type BibleVerse, type BookDataSummary, BookSourceType } from "@/scripts/types";
@@ -32,6 +34,8 @@ const selected_church = ref("LOADING");
 const hexinput = ref<HTMLInputElement>();
 const show_clock = ref<boolean>(false);
 const show_book = ref<boolean>(false);
+const small_screen = ref<boolean>(false);
+const fill_clock = ref<boolean>(false);
 const churches = ref<ChurchData[]>([]);
 const bible = ref<Bible>();
 const touched_pin = ref<number>(0);
@@ -67,8 +71,10 @@ async function populate_bg_color() {
     if (hexinput.value) {
         hexinput.value.value = church_data.BG_COLOR.S;
     }
-    show_clock.value = church_data.SHOW_CLOCK.BOOL;
-    show_book.value = church_data.SHOW_BOOK.BOOL;
+    show_clock.value = church_data.SHOW_CLOCK?.BOOL ?? false;
+    show_book.value = church_data.SHOW_BOOK?.BOOL ?? false;
+    small_screen.value = church_data.SMALL_SCREEN?.BOOL ?? false;
+    fill_clock.value = church_data.FILL_CLOCK?.BOOL ?? false;
 }
 
 async function clear() {
@@ -120,6 +126,14 @@ async function set_clock() {
 
 async function set_book() {
     await set_show_book(request_client(), selected_church.value, show_book.value);
+}
+
+async function set_small_screen_layout() {
+    await set_small_screen(request_client(), selected_church.value, small_screen.value);
+}
+
+async function set_fill_screen_clock() {
+    await set_fill_clock(request_client(), selected_church.value, fill_clock.value);
 }
 
 async function handle_tap(index: number) {
@@ -579,6 +593,20 @@ function get_lock_icon() {
                     <span> Show Hymnal </span>
                     <label class="switch">
                         <input v-model="show_book" type="checkbox" @change="set_book" />
+                        <span class="slider round"></span>
+                    </label>
+                </a>
+                <a class="settings-option">
+                    <span> Small Screen Layout </span>
+                    <label class="switch">
+                        <input v-model="small_screen" type="checkbox" @change="set_small_screen_layout" />
+                        <span class="slider round"></span>
+                    </label>
+                </a>
+                <a class="settings-option">
+                    <span> Fill Screen Clock </span>
+                    <label class="switch">
+                        <input v-model="fill_clock" type="checkbox" @change="set_fill_screen_clock" />
                         <span class="slider round"></span>
                     </label>
                 </a>

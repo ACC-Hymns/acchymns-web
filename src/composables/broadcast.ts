@@ -21,8 +21,8 @@ export function useBroadcastAPI() {
 
         const data = await getCurrentBroadcast();
         if (!data) return;
-        show_clock.value = data.SHOW_CLOCK.BOOL;
-        show_book.value = data.SHOW_BOOK.BOOL;
+        show_clock.value = data.SHOW_CLOCK?.BOOL ?? false;
+        show_book.value = data.SHOW_BOOK?.BOOL ?? false;
     }
 
     execute();

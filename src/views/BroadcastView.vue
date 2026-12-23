@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useBroadcastAPI } from "@/composables/broadcast";
 import type { ChurchData } from "@/scripts/broadcast";
 import { readable_text_color } from "@/scripts/hex";
 
 // Thanks to Vasko Petrov for supplying the clock
 // https://codepen.io/vaskopetrov/pen/yVEXjz
+const CLOCK_SIZE = 600;
 const hours = ref<string>("");
 const minutes = ref<string>("");
 const seconds = ref<string>("");
@@ -41,13 +42,15 @@ function clockNumberPosition(index: number) {
     };
 }
 
+clock();
 setInterval(clock, 100);
 
 const show_clock = ref<boolean>(false);
 const show_hymnal = ref<boolean>(false);
+const small_screen = ref<boolean>(false);
+const fill_clock = ref<boolean>(false);
 const song_number = ref<string>("");
 const verses = ref<string>("");
-const verses_font_size = ref<string>("10rem");
 const color = ref<string>("");
 const bg_color = ref<string>("#b49267");
 const text_color = computed(() => readable_text_color(bg_color.value));
@@ -56,18 +59,91 @@ const verses_visible = ref<boolean>(false);
 const is_bible_reading = ref<boolean>(false);
 const top_text = ref<string>("");
 const bottom_text = ref<string>("");
+const viewport_width = ref<number>(window.innerWidth);
+const viewport_height = ref<number>(window.innerHeight);
+
+const preview_params = new URLSearchParams(window.location.search);
+const is_preview = import.meta.env.DEV && preview_params.get("preview") != null;
+
+const verses_compact = computed(() => verses.value.length > 30);
+const show_clear_clock = computed(() => song_number.value.length == 0 && !is_bible_reading.value && show_clock.value);
+const clock_scale = computed(() => {
+    const available = Math.min(viewport_width.value, viewport_height.value);
+    if (fill_clock.value) {
+        return (available * 0.98) / CLOCK_SIZE;
+    }
+    if (small_screen.value) {
+        return (available * 0.82) / CLOCK_SIZE;
+    }
+    return 1;
+});
+const clock_scale_css = computed(() => String(clock_scale.value));
 
 const broadcast_api = useBroadcastAPI();
 
+function on_resize() {
+    viewport_width.value = window.innerWidth;
+    viewport_height.value = window.innerHeight;
+}
+
+function apply_preview() {
+    const mode = preview_params.get("preview") || "song";
+    small_screen.value = preview_params.get("small") == "1";
+    fill_clock.value = preview_params.get("fill") == "1";
+    show_clock.value = preview_params.get("clock") != "0";
+    show_hymnal.value = preview_params.get("hymnal") != "0";
+    if (preview_params.get("bg")) {
+        bg_color.value = preview_params.get("bg") as string;
+    }
+
+    is_bible_reading.value = mode == "bible";
+    if (mode == "bible") {
+        song_number.value = "";
+        top_text.value = preview_params.get("book") || "1 Thessalonians";
+        bottom_text.value = preview_params.get("reading") || "5:16-18";
+        return;
+    }
+
+    if (mode == "clear") {
+        song_number.value = "";
+        verses.value = "";
+        verses_visible.value = false;
+        book_name.value = "";
+        return;
+    }
+
+    song_number.value = preview_params.get("song") || "247";
+    const preview_verses = preview_params.get("verses");
+    if (preview_verses == "all") {
+        verses.value = "All Verses";
+        verses_visible.value = false;
+    } else if (preview_verses == "") {
+        verses.value = "";
+        verses_visible.value = false;
+    } else {
+        verses.value = preview_verses || "1, 2, 3";
+        verses_visible.value = true;
+    }
+    book_name.value = preview_params.get("hymnal_name") || "Zion's Harp";
+    color.value = "#000000";
+}
+
 async function set_data() {
+    if (is_preview) {
+        apply_preview();
+        return;
+    }
+
     if (!broadcast_api.is_ready) {
         return;
     }
 
     const data: ChurchData = (await broadcast_api.getCurrentBroadcast()) as ChurchData;
     is_bible_reading.value = data.BOOK_ID.S == "BIBLE";
-    show_clock.value = data.SHOW_CLOCK.BOOL;
-    show_hymnal.value = data.SHOW_BOOK.BOOL;
+    show_clock.value = data.SHOW_CLOCK?.BOOL ?? false;
+    show_hymnal.value = data.SHOW_BOOK?.BOOL ?? false;
+    small_screen.value = data.SMALL_SCREEN?.BOOL ?? false;
+    fill_clock.value = data.FILL_CLOCK?.BOOL ?? false;
     if (data.BG_COLOR?.S) {
         bg_color.value = data.BG_COLOR.S;
     }
@@ -75,6 +151,7 @@ async function set_data() {
     if (is_bible_reading.value) {
         top_text.value = data.SONG_NUMBER.S;
         bottom_text.value = data.BOOK_COLOR.S;
+        song_number.value = "";
     } else {
         song_number.value = data.SONG_NUMBER.S;
 
@@ -86,33 +163,55 @@ async function set_data() {
         } else {
             data.VERSES.NS.sort((a, b) => a - b);
             verses.value = data.VERSES.NS.join(", ");
-            verses_font_size.value = verses.value.length > 30 ? "8rem" : "12rem";
             verses_visible.value = true;
         }
         color.value = data.BOOK_COLOR.S;
         book_name.value = data.BOOK_ID.S;
     }
 }
+
+onMounted(() => {
+    window.addEventListener("resize", on_resize);
+    if (is_preview) {
+        apply_preview();
+    }
+});
+onUnmounted(() => {
+    window.removeEventListener("resize", on_resize);
+});
 setInterval(set_data, 1000);
 </script>
 
 <template>
-    <div class="background-cover"></div>
-    <div class="info-seperator">
-        <div v-if="is_bible_reading" class="song-info">
-            <h2 ref="top_text_element" class="top-text broadcast-text">{{ top_text }}</h2>
+    <div
+        class="broadcast-root"
+        :class="{
+            'profile-small': small_screen,
+            'no-hymnal': !show_hymnal,
+            'fill-clock': fill_clock,
+            'has-clock': show_clock,
+            'verses-compact': verses_compact,
+        }"
+    >
+        <div class="background-cover"></div>
+        <div v-if="is_bible_reading" class="bible-info">
+            <h2 class="top-text broadcast-text">{{ top_text }}</h2>
             <h2 class="bottom-text broadcast-text">{{ bottom_text }}</h2>
             <h2 v-if="show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
         </div>
-        <div v-else class="song-info">
+        <div v-else-if="song_number.length > 0" class="song-info">
             <h1 class="song-number broadcast-text">{{ song_number }}</h1>
-            <h3 class="verses-label broadcast-text" v-if="verses_visible">Verses:</h3>
-            <h2 class="verses broadcast-text" ref="verses_text">{{ verses }}</h2>
-            <h2 v-if="show_hymnal" class="book-name broadcast-text">{{ book_name }}</h2>
-            <h2 v-if="song_number.length > 0 && show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
+            <div class="verses-block">
+                <h3 class="verses-label broadcast-text" v-if="verses_visible">Verses:</h3>
+                <h2 class="verses broadcast-text">{{ verses }}</h2>
+            </div>
+            <div class="song-footer">
+                <h2 v-if="show_hymnal" class="book-name broadcast-text">{{ book_name }}</h2>
+                <h2 v-if="show_clock" class="digital-clock broadcast-text">{{ digital_time }}</h2>
+            </div>
         </div>
 
-        <div v-if="song_number.length == 0 && !is_bible_reading && show_clock" class="clock">
+        <div v-if="show_clear_clock" class="clock">
             <div class="dot"></div>
             <div>
                 <div class="hour-hand" :style="{ transform: hours }"></div>
@@ -126,6 +225,12 @@ setInterval(set_data, 1000);
 </template>
 
 <style scoped>
+.broadcast-root {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+}
+
 .background-cover {
     background-color: v-bind(bg_color);
     width: 100%;
@@ -134,81 +239,138 @@ setInterval(set_data, 1000);
     z-index: -1;
 }
 
-.top-text {
-    font-size: 15em;
-    margin: 0 5%;
-    top: 10%;
-    position: fixed;
-    margin: 0 5%;
-    line-height: 1;
-}
-.bottom-text {
-    font-size: 10em;
-    margin: 0 5%;
-    bottom: 50%;
-    position: fixed;
-    margin: 0 5%;
-    line-height: 1;
-}
-.song-info {
-    width: 50%;
-    height: 100%;
-}
-
-.digital-clock {
-    font-size: 10em;
-    bottom: 5%;
-    position: fixed;
-    margin: 0px 5%;
-    width: 50%;
-    right: 0;
-    text-align: right;
-    line-height: 1;
-}
-
-.info-seperator {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    height: 100%;
-}
-
 .broadcast-text {
     color: v-bind(text_color);
+    margin: 0;
 }
 
-.book-name {
-    font-size: 6em;
-    bottom: 5%;
-    position: fixed;
-    margin: 0 5%;
+.song-info,
+.bible-info {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 3vh 4vw 3vh 4vw;
+    box-sizing: border-box;
 }
 
 .song-number {
-    font-size: 38em;
-    margin: 0 5%;
-    top: 0;
-    position: fixed;
-    margin: 0 5%;
-    line-height: 1;
+    font-size: 52vh;
+    line-height: 0.85;
+    font-weight: 700;
 }
 
-.verses {
-    font-size: v-bind(verses_font_size);
-    margin: 0 5%;
-    top: 60%;
-    position: fixed;
-    margin: 0 5%;
-    max-width: 60%;
+.verses-block {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
 }
 
 .verses-label {
-    font-size: 5em;
-    margin: 0 5%;
-    top: 55%;
-    position: fixed;
-    margin: 0 5%;
+    font-size: 6.5vh;
+    line-height: 1;
+    font-weight: 700;
+}
+
+.verses {
+    font-size: 14vh;
+    line-height: 1.05;
+    font-weight: 700;
+    max-width: 92vw;
+}
+
+.verses-compact .verses {
+    font-size: 9vh;
+}
+
+.song-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 3vw;
+    min-height: 12vh;
+}
+
+.book-name {
+    font-size: 8.5vh;
+    line-height: 1;
+    font-weight: 700;
+}
+
+.digital-clock {
+    font-size: 12vh;
+    line-height: 1;
+    font-weight: 700;
+    margin-left: auto;
+    text-align: right;
+}
+
+.top-text {
+    font-size: 18vh;
+    line-height: 0.95;
+    font-weight: 700;
+    max-width: 92vw;
+}
+
+.bottom-text {
+    font-size: 16vh;
+    line-height: 1;
+    font-weight: 700;
+    margin-top: 3vh;
+}
+
+.bible-info .digital-clock {
+    margin-top: auto;
+}
+
+.profile-small .song-number {
+    font-size: 42vh;
+}
+
+.profile-small .verses-label {
+    font-size: 8vh;
+}
+
+.profile-small .verses {
+    font-size: 18vh;
+}
+
+.profile-small.verses-compact .verses {
+    font-size: 11vh;
+}
+
+.profile-small .book-name {
+    font-size: 12vh;
+}
+
+.profile-small .digital-clock {
+    font-size: 13vh;
+}
+
+.profile-small .top-text {
+    font-size: 22vh;
+}
+
+.profile-small .bottom-text {
+    font-size: 20vh;
+}
+
+.profile-small.no-hymnal .verses-label {
+    font-size: 9vh;
+}
+
+.profile-small.no-hymnal .verses {
+    font-size: 22vh;
+}
+
+.profile-small.no-hymnal.verses-compact .verses {
+    font-size: 13vh;
+}
+
+.no-hymnal .song-footer {
+    justify-content: flex-end;
 }
 
 /* Clock CSS */
@@ -219,9 +381,15 @@ setInterval(set_data, 1000);
     border-radius: 50%;
     border: 14px solid #333;
     position: fixed;
+    left: 50%;
+    top: 50%;
     box-shadow: 0 2vw 4vw -1vw rgba(0, 0, 0, 0.8);
-    transition: transform 0.3s;
-    translate: calc(50vw - 300px) 50vh;
+    transform: translate(-50%, -50%) scale(v-bind(clock_scale_css));
+    transform-origin: center center;
+}
+
+.fill-clock .clock {
+    box-shadow: none;
 }
 
 .dot {
@@ -284,7 +452,7 @@ setInterval(set_data, 1000);
     transform-origin: 50% 250px;
 }
 
-span {
+.clock span {
     position: absolute;
     top: 0;
     left: 0;
