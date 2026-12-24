@@ -3,6 +3,7 @@ import { Preferences } from "@capacitor/preferences";
 import { validate_token, type TokenAuthResponse, request_client, get } from "@/scripts/broadcast";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import type { ChurchData } from "@/scripts/broadcast";
+import { settings_from_church } from "@/scripts/display_settings";
 
 export function useBroadcastAPI() {
     const is_authorized = ref<boolean>(false);
@@ -21,8 +22,9 @@ export function useBroadcastAPI() {
 
         const data = await getCurrentBroadcast();
         if (!data) return;
-        show_clock.value = data.SHOW_CLOCK?.BOOL ?? false;
-        show_book.value = data.SHOW_BOOK?.BOOL ?? false;
+        const settings = settings_from_church(data);
+        show_clock.value = settings.show_clock;
+        show_book.value = settings.show_book;
     }
 
     execute();

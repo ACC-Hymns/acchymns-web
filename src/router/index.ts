@@ -96,6 +96,10 @@ const router = createRouter({
             component: () => import("../views/SettingsConnect.vue"),
         },
         {
+            path: "/settings/connect/display",
+            component: () => import("../views/SettingsDisplayEditor.vue"),
+        },
+        {
             path: "/:catchAll(.*)",
             component: () => import("../views/404View.vue"),
         },

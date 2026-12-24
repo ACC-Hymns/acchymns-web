@@ -2,6 +2,7 @@
 import NavigationBar from "@/components/NavigationBar.vue";
 import { useNavigator } from "@/router/navigator";
 import { onMounted, ref } from "vue";
+import { RouterLink } from "vue-router";
 import axios, { type AxiosResponse } from "axios";
 import {
     UserStatus,
@@ -12,13 +13,9 @@ import {
     type ChurchData,
     type TokenAuthResponse,
     type AuthResponse,
-    set_bg_color,
     get,
-    set_show_clock,
-    set_show_book,
-    set_small_screen,
-    set_fill_clock,
 } from "@/scripts/broadcast";
+import { settings_from_church, type DisplaySettings } from "@/scripts/display_settings";
 import { Preferences } from "@capacitor/preferences";
 import { type Bible, type BibleBook, type BibleChapter, type BibleVerse, type BookDataSummary, BookSourceType } from "@/scripts/types";
 import { Capacitor } from "@capacitor/core";
@@ -31,11 +28,9 @@ const status = ref<UserStatus>(UserStatus.None);
 const platform = ref<string>(Capacitor.getPlatform());
 const login_error = ref<boolean>(false);
 const selected_church = ref("LOADING");
-const hexinput = ref<HTMLInputElement>();
 const show_clock = ref<boolean>(false);
 const show_book = ref<boolean>(false);
-const small_screen = ref<boolean>(false);
-const fill_clock = ref<boolean>(false);
+const display_settings = ref<DisplaySettings>(settings_from_church(null));
 const churches = ref<ChurchData[]>([]);
 const bible = ref<Bible>();
 const touched_pin = ref<number>(0);
@@ -68,13 +63,9 @@ async function authorize(response: AxiosResponse<any, any>) {
 
 async function populate_bg_color() {
     const church_data: ChurchData = (await get(request_client(), selected_church.value)).Item as unknown as ChurchData;
-    if (hexinput.value) {
-        hexinput.value.value = church_data.BG_COLOR.S;
-    }
-    show_clock.value = church_data.SHOW_CLOCK?.BOOL ?? false;
-    show_book.value = church_data.SHOW_BOOK?.BOOL ?? false;
-    small_screen.value = church_data.SMALL_SCREEN?.BOOL ?? false;
-    fill_clock.value = church_data.FILL_CLOCK?.BOOL ?? false;
+    display_settings.value = settings_from_church(church_data);
+    show_clock.value = display_settings.value.show_clock;
+    show_book.value = display_settings.value.show_book;
 }
 
 async function clear() {
@@ -106,34 +97,6 @@ async function back_button() {
     } else {
         back();
     }
-}
-
-async function set_bg() {
-    if (!hexinput.value) return;
-
-    let value = hexinput.value.value;
-
-    if (value == "") value = "#FFFFFF";
-
-    if (value[0] != "#") return;
-
-    await set_bg_color(request_client(), selected_church.value, value);
-}
-
-async function set_clock() {
-    await set_show_clock(request_client(), selected_church.value, show_clock.value);
-}
-
-async function set_book() {
-    await set_show_book(request_client(), selected_church.value, show_book.value);
-}
-
-async function set_small_screen_layout() {
-    await set_small_screen(request_client(), selected_church.value, small_screen.value);
-}
-
-async function set_fill_screen_clock() {
-    await set_fill_clock(request_client(), selected_church.value, fill_clock.value);
 }
 
 async function handle_tap(index: number) {
@@ -582,40 +545,10 @@ function get_lock_icon() {
                     <span>Set Bible Reading</span>
                     <img class="entrypoint ionicon" src="/assets/chevron-forward-outline.svg" />
                 </a>
-                <a class="settings-option">
-                    <span> Show Clock </span>
-                    <label class="switch">
-                        <input v-model="show_clock" type="checkbox" @change="set_clock" />
-                        <span class="slider round"></span>
-                    </label>
-                </a>
-                <a class="settings-option">
-                    <span> Show Hymnal </span>
-                    <label class="switch">
-                        <input v-model="show_book" type="checkbox" @change="set_book" />
-                        <span class="slider round"></span>
-                    </label>
-                </a>
-                <a class="settings-option">
-                    <span> Small Screen Layout </span>
-                    <label class="switch">
-                        <input v-model="small_screen" type="checkbox" @change="set_small_screen_layout" />
-                        <span class="slider round"></span>
-                    </label>
-                </a>
-                <a class="settings-option">
-                    <span> Fill Screen Clock </span>
-                    <label class="switch">
-                        <input v-model="fill_clock" type="checkbox" @change="set_fill_screen_clock" />
-                        <span class="slider round"></span>
-                    </label>
-                </a>
-                <a @click="set_bg()" class="settings-option">
-                    <span>
-                        Set Background Color
-                        <input ref="hexinput" class="hexinput" type="text" placeholder="#FFFFFF" />
-                    </span>
-                </a>
+                <RouterLink to="/settings/connect/display" class="settings-option">
+                    <span>Customize Display</span>
+                    <img class="entrypoint ionicon" src="/assets/chevron-forward-outline.svg" />
+                </RouterLink>
                 <a @click="clear" class="settings-option">
                     <span>Clear Screen</span>
                 </a>
@@ -682,13 +615,6 @@ label {
 
 .white-text {
     color: white !important;
-}
-
-.hexinput {
-    background-color: var(--slider-base);
-    width: 4em;
-    border-radius: 15px;
-    margin: 0 15px;
 }
 
 .login-instructions {

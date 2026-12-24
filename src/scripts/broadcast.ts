@@ -27,11 +27,8 @@ export type ChurchData = {
     SHOW_BOOK: {
         BOOL: boolean;
     };
-    SMALL_SCREEN?: {
-        BOOL: boolean;
-    };
-    FILL_CLOCK?: {
-        BOOL: boolean;
+    DISPLAY?: {
+        S: string;
     };
 };
 
@@ -140,30 +137,6 @@ export async function set(
     return response;
 }
 
-export async function set_bg_color(client: DynamoDBClient, church_id: string, bg_color: string) {
-    const data = {
-        TableName: "ACCHYMNS_DISPLAY_DATA",
-        Key: {
-            CHURCH_ID: {
-                S: church_id,
-            },
-        },
-        UpdateExpression: "SET #BG = :bg_color",
-        ExpressionAttributeValues: {
-            ":bg_color": {
-                S: bg_color,
-            },
-        },
-        ExpressionAttributeNames: {
-            "#BG": "BG_COLOR",
-        },
-        ReturnValues: "ALL_NEW",
-    };
-    const command = new UpdateItemCommand(data as unknown as UpdateItemCommandInput);
-    const response = await client.send(command);
-    return response;
-}
-
 export async function set_show_clock(client: DynamoDBClient, church_id: string, show_clock: boolean) {
     const data = {
         TableName: "ACCHYMNS_DISPLAY_DATA",
@@ -211,7 +184,14 @@ export async function set_show_book(client: DynamoDBClient, church_id: string, s
     return response;
 }
 
-export async function set_small_screen(client: DynamoDBClient, church_id: string, small_screen: boolean) {
+export async function set_display(
+    client: DynamoDBClient,
+    church_id: string,
+    display: string,
+    bg_color: string,
+    show_clock: boolean,
+    show_book: boolean,
+) {
     const data = {
         TableName: "ACCHYMNS_DISPLAY_DATA",
         Key: {
@@ -219,38 +199,26 @@ export async function set_small_screen(client: DynamoDBClient, church_id: string
                 S: church_id,
             },
         },
-        UpdateExpression: "SET #C = :small_screen",
+        UpdateExpression: "SET #DISPLAY = :display, #BG = :bg_color, #CLOCK = :show_clock, #BOOK = :show_book",
         ExpressionAttributeValues: {
-            ":small_screen": {
-                BOOL: small_screen,
+            ":display": {
+                S: display,
+            },
+            ":bg_color": {
+                S: bg_color,
+            },
+            ":show_clock": {
+                BOOL: show_clock,
+            },
+            ":show_book": {
+                BOOL: show_book,
             },
         },
         ExpressionAttributeNames: {
-            "#C": "SMALL_SCREEN",
-        },
-        ReturnValues: "ALL_NEW",
-    };
-    const command = new UpdateItemCommand(data as unknown as UpdateItemCommandInput);
-    const response = await client.send(command);
-    return response;
-}
-
-export async function set_fill_clock(client: DynamoDBClient, church_id: string, fill_clock: boolean) {
-    const data = {
-        TableName: "ACCHYMNS_DISPLAY_DATA",
-        Key: {
-            CHURCH_ID: {
-                S: church_id,
-            },
-        },
-        UpdateExpression: "SET #C = :fill_clock",
-        ExpressionAttributeValues: {
-            ":fill_clock": {
-                BOOL: fill_clock,
-            },
-        },
-        ExpressionAttributeNames: {
-            "#C": "FILL_CLOCK",
+            "#DISPLAY": "DISPLAY",
+            "#BG": "BG_COLOR",
+            "#CLOCK": "SHOW_CLOCK",
+            "#BOOK": "SHOW_BOOK",
         },
         ReturnValues: "ALL_NEW",
     };
