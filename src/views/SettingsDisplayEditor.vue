@@ -878,8 +878,8 @@ onUnmounted(() => {
 
 .clock-preview.style-1 .clock-preview-face,
 .clock-preview.style-3 .clock-preview-face {
-    background: #f3efe6;
-    border-color: #c8c0b0;
+    background: #ffffff;
+    border-color: #d0d0d0;
 }
 
 .clock-preview.style-2 .clock-preview-face {

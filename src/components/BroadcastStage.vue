@@ -945,8 +945,8 @@ onUnmounted(() => {
 
 .clock-style-1,
 .clock-style-3 {
-    background: #f3efe6;
-    border-color: #c8c0b0;
+    background: #ffffff;
+    border-color: #d0d0d0;
     box-shadow: 0 2cqw 4cqw -1cqw rgba(0, 0, 0, 0.25);
 }
 

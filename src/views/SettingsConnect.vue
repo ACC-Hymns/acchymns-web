@@ -533,10 +533,10 @@ function get_lock_icon() {
             <h1 style="margin-bottom: 0px">Authorized</h1>
             <h3 style="margin-top: 0px">as {{ selected_church }}</h3>
             <div class="settings width-100">
-                <a v-if="platform == 'web'" href="/broadcast" class="settings-option">
+                <RouterLink v-if="platform == 'web'" to="/broadcast" class="settings-option">
                     <span>Open Output Display</span>
                     <img class="entrypoint ionicon" src="/assets/chevron-forward-outline.svg" />
-                </a>
+                </RouterLink>
                 <a @click="songNumber = true" class="settings-option">
                     <span>Set Song Number</span>
                     <img class="entrypoint ionicon" src="/assets/chevron-forward-outline.svg" />
