@@ -27,6 +27,9 @@ export type ChurchData = {
     SHOW_BOOK: {
         BOOL: boolean;
     };
+    DISPLAY?: {
+        S: string;
+    };
 };
 
 export enum UserStatus {
@@ -134,30 +137,6 @@ export async function set(
     return response;
 }
 
-export async function set_bg_color(client: DynamoDBClient, church_id: string, bg_color: string) {
-    const data = {
-        TableName: "ACCHYMNS_DISPLAY_DATA",
-        Key: {
-            CHURCH_ID: {
-                S: church_id,
-            },
-        },
-        UpdateExpression: "SET #BG = :bg_color",
-        ExpressionAttributeValues: {
-            ":bg_color": {
-                S: bg_color,
-            },
-        },
-        ExpressionAttributeNames: {
-            "#BG": "BG_COLOR",
-        },
-        ReturnValues: "ALL_NEW",
-    };
-    const command = new UpdateItemCommand(data as unknown as UpdateItemCommandInput);
-    const response = await client.send(command);
-    return response;
-}
-
 export async function set_show_clock(client: DynamoDBClient, church_id: string, show_clock: boolean) {
     const data = {
         TableName: "ACCHYMNS_DISPLAY_DATA",
@@ -197,6 +176,49 @@ export async function set_show_book(client: DynamoDBClient, church_id: string, s
         },
         ExpressionAttributeNames: {
             "#C": "SHOW_BOOK",
+        },
+        ReturnValues: "ALL_NEW",
+    };
+    const command = new UpdateItemCommand(data as unknown as UpdateItemCommandInput);
+    const response = await client.send(command);
+    return response;
+}
+
+export async function set_display(
+    client: DynamoDBClient,
+    church_id: string,
+    display: string,
+    bg_color: string,
+    show_clock: boolean,
+    show_book: boolean,
+) {
+    const data = {
+        TableName: "ACCHYMNS_DISPLAY_DATA",
+        Key: {
+            CHURCH_ID: {
+                S: church_id,
+            },
+        },
+        UpdateExpression: "SET #DISPLAY = :display, #BG = :bg_color, #CLOCK = :show_clock, #BOOK = :show_book",
+        ExpressionAttributeValues: {
+            ":display": {
+                S: display,
+            },
+            ":bg_color": {
+                S: bg_color,
+            },
+            ":show_clock": {
+                BOOL: show_clock,
+            },
+            ":show_book": {
+                BOOL: show_book,
+            },
+        },
+        ExpressionAttributeNames: {
+            "#DISPLAY": "DISPLAY",
+            "#BG": "BG_COLOR",
+            "#CLOCK": "SHOW_CLOCK",
+            "#BOOK": "SHOW_BOOK",
         },
         ReturnValues: "ALL_NEW",
     };
